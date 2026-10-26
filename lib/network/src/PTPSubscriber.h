@@ -108,7 +108,7 @@ namespace ananas::network
         void handle1588Interrupt() override;
 
         constexpr static uint8_t LEDPin{13};
-        qindesign::network::EthernetUDP generalSocket{4};
+        EthernetUDP generalSocket{4};
         uint8_t rxBuffer[MTU];
         PTPV2Packet rxSyncPacket, txDelayReqPacket;
         std::map<uint32_t, TimeExchange> pendingExchanges;

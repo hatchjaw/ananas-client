@@ -4,6 +4,9 @@
 #include <Arduino.h>
 #include <IPAddress.h>
 #include <TimeLib.h>
+#include <QNEthernet.h>
+
+using namespace qindesign::network;
 
 namespace ananas::network
 {
@@ -142,6 +145,13 @@ namespace ananas::network
         {
             ts.tv_sec = t / Constants::NanosecondsPerSecond;
             ts.tv_nsec = t % Constants::NanosecondsPerSecond;
+        }
+
+        static NanoTime ieee1588TimerToNanoTime()
+        {
+            timespec t{};
+            EthernetIEEE1588.readTimer(t);
+            return timespecToNanoTime(t);
         }
 
         template<size_t N>

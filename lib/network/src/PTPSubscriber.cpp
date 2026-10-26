@@ -260,7 +260,7 @@ namespace ananas::network
                     toErase.push_back(id);
                 }
             }
-            for (uint16_t id: toErase) {
+            for (const uint16_t id: toErase) {
                 if (logging > SystemUtils::LogLevel::None) Serial.printf("Erasing exchange %" PRIu16 "\n", id);
                 pendingExchanges.erase(id);
             }
@@ -374,7 +374,7 @@ namespace ananas::network
         if (lockChangedCallback != nullptr) {
             lockChangedCallback(
                 lockCount >= 3,
-                currentInterruptTime.tv_sec * Constants::NanosecondsPerSecond + currentInterruptTime.tv_nsec
+                Utils::timespecToNanoTime(currentInterruptTime)
             );
         }
     }

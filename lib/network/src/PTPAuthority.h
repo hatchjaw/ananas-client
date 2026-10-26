@@ -5,7 +5,6 @@
 #include <NetworkUtils.h>
 #include <ProgramComponent.h>
 #include <PTPClock.h>
-#include <SystemUtils.h>
 
 namespace ananas::network
 {
@@ -14,6 +13,7 @@ namespace ananas::network
     {
     public:
         using PTPClock::PTPClock;
+
 
         void connect() override;
 
@@ -26,13 +26,17 @@ namespace ananas::network
         size_t printTo(Print &p) const override;
 
     private:
-        static void syncInterrupt();
+        void pollEventSocket();
 
-        static void announceInterrupt();
-
-        void handleSyncInterrupt();
-
-        void handleAnnounceInterrupt();
+        /**
+         * Get a time in nanoseconds at which to run a task.
+         *
+         * @param now The current number of nanoseconds since the PTP timer was started.
+         * @param interval Interval in nanoseconds between slots.
+         * @param phase Offset from an exact second in nanoseconds.
+         * @return The time in nanoseconds of the next slot.
+         */
+        constexpr NanoTime nextSlot(const NanoTime &now, NanoTime interval, int phase);
 
         void handle1588Interrupt() override;
 
@@ -46,11 +50,9 @@ namespace ananas::network
 
         void handleDelayReqMessage(timespec &t4);
 
-        qindesign::network::EthernetUDP generalSocket{4};
-        bool sendAnnounce{false}, sendSync{false};
+        EthernetUDP generalSocket{4};
         uint ppsCount{0};
-        IntervalTimer syncTimer;
-        IntervalTimer announceTimer;
+        NanoTime nextAnnounceNs{INT64_MAX}, nextSyncNs{INT64_MAX};
         PTPV2AnnouncePacket txAnnouncePacket;
         PTPV2Packet txSyncPacket, txFollowUpPacket, rxDelayReqPacket;
         PTPV2DelayResponsePacket txDelayRespPacket;

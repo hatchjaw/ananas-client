@@ -25,9 +25,7 @@ namespace ananas
                 packetBuffer.write(rxPacket);
 
                 if (nWrite > Constants::ClientReportThresholdPackets) {
-                    timespec now{};
-                    qindesign::network::EthernetIEEE1588.readTimer(now);
-                    const auto ns{now.tv_sec * Constants::NanosecondsPerSecond + now.tv_nsec};
+                    const auto ns{network::Utils::ieee1588TimerToNanoTime()};
 
                     const int64_t diff{ns - prevTime};
                     if (prevTime != 0) {

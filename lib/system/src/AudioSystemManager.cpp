@@ -306,9 +306,7 @@ void AudioSystemManager::handleISR()
     if (numInterrupts == -1) {
         numInterrupts = 0;
         if (config.logging > SystemUtils::LogLevel::None) {
-            timespec ts{};
-            qindesign::network::EthernetIEEE1588.readTimer(ts);
-            const auto ns{ts.tv_sec * ClockConstants::NanosecondsPerSecond + ts.tv_nsec};
+            const auto ns{Utils::ieee1588TimerToNanoTime()};
             Serial.print("First interrupt time: ");
             Utils::printTime(ns);
             Serial.println();
@@ -318,7 +316,7 @@ void AudioSystemManager::handleISR()
     if (++numInterrupts >= interruptsPerSecond) {
         numInterrupts = 0;
         timespec ts{};
-        qindesign::network::EthernetIEEE1588.readTimer(ts);
+        EthernetIEEE1588.readTimer(ts);
 
         // Get a reference nanosecond figure to use for comparison.
         if (firstInterruptNS == 0) {
