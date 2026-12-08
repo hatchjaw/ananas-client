@@ -145,7 +145,12 @@ private:
     int16_t *inputBuffer[ananas::Constants::MaxChannels]{};
     int16_t *outputBuffer[ananas::Constants::MaxChannels]{};
 
-    int16_t audioBuffer[ananas::Constants::AudioBlockFrames * ananas::Constants::NumOutputChannels]{};
+    /**
+     * Double buffer for holding audio data.
+     */
+    int16_t audioBuffer[2][ananas::Constants::AudioBlockFrames * ananas::Constants::NumOutputChannels]{};
+    volatile size_t playIdx{0};
+    volatile size_t writeIdx{1};
 
     DMAMEM __attribute__((aligned(32))) inline static uint32_t sI2sTxBuffer[ananas::Constants::AudioBlockFrames]{};
 };
