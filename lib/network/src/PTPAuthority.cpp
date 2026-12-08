@@ -1,6 +1,4 @@
 #include "PTPAuthority.h"
-#include <QNEthernet.h>
-#include <SystemUtils.h>
 
 using namespace qindesign::network;
 
@@ -13,10 +11,13 @@ namespace ananas::network
         socket.beginMulticast(ip, eventPort);
         generalSocket.beginMulticast(ip, generalPort);
 
-        announceTimer.begin(announceInterrupt, 1'000'000);
-        syncTimer.begin(syncInterrupt, 1'000'000);
+        const auto now{Utils::ieee1588TimerToNanoTime()};
+        nextAnnounceNs = nextSlot(now, Constants::NanosecondsPerSecond, 0);
+        nextSyncNs = nextSlot(now, Constants::NanosecondsPerSecond, Constants::NanosecondsPerSecond / 2);
 
-        Serial.println("PTP Started");
+        if (logging > SystemUtils::LogLevel::None) {
+            Serial.println("PTP Started");
+        }
     }
 
     void PTPAuthority::beginImpl()
@@ -74,18 +75,30 @@ namespace ananas::network
 
     void PTPAuthority::run()
     {
-        if (sendAnnounce) {
-            sendAnnounce = false;
+        const auto now{Utils::ieee1588TimerToNanoTime()};
+
+        if (now > nextAnnounceNs) {
             sendAnnounceMessage();
+            nextAnnounceNs = nextSlot(now, Constants::NanosecondsPerSecond, 0);
         }
 
-        if (sendSync) {
-            sendSync = false;
+        if (now > nextSyncNs) {
             const auto t1{sendSyncMessage()};
             sendFollowUpMessage(t1);
             ++syncSequenceID;
+            nextSyncNs = nextSlot(now, Constants::NanosecondsPerSecond, Constants::NanosecondsPerSecond / 2);
         }
 
+        pollEventSocket();
+    }
+
+    size_t PTPAuthority::printTo(Print &p) const
+    {
+        return p.println("Clock Authority");
+    }
+
+    void PTPAuthority::pollEventSocket()
+    {
         // Attempt to read on event socket (port 319)
         while (true) {
             if (const auto size{socket.parsePacket()}; size > 0) {
@@ -100,39 +113,18 @@ namespace ananas::network
         }
     }
 
-    size_t PTPAuthority::printTo(Print &p) const
+    constexpr NanoTime PTPAuthority::nextSlot(const NanoTime &now, const NanoTime interval, const int phase)
     {
-        return p.println("Clock Authority");
-    }
+        // Integer division truncates, e.g.:
+        //
+        // now = 4500000800
+        // now - phase = 4000000800
+        // (now - phase) / interval = 4
+        // (now - phase) / interval + 1 = 5
+        // ((now - phase) / interval + 1) * interval = 5000000000
+        // ((now - phase) / interval + 1) * interval + phase = 5500000000
 
-    void PTPAuthority::syncInterrupt()
-    {
-        if (sInstance) {
-            auto *i{static_cast<PTPAuthority *>(sInstance)};
-            i->handleSyncInterrupt();
-        }
-    }
-
-    void PTPAuthority::announceInterrupt()
-    {
-        if (sInstance) {
-            auto *i{static_cast<PTPAuthority *>(sInstance)};
-            i->handleAnnounceInterrupt();
-        }
-    }
-
-    void PTPAuthority::handleSyncInterrupt()
-    {
-        if (ppsCount > 5) {
-            sendSync = true;
-        } else {
-            ++ppsCount;
-        }
-    }
-
-    void PTPAuthority::handleAnnounceInterrupt()
-    {
-        sendAnnounce = true;
+        return ((now - phase) / interval + 1) * interval + phase;
     }
 
     void PTPAuthority::handle1588Interrupt()

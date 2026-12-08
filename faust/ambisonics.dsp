@@ -1,15 +1,18 @@
 declare name "Distributed HOA";
 declare description "Third order HOA for a distributed setup consisting of modules that each handle two output channels.";
 
-N = 16;
-coeffsPerRow = 16;
+// Ambisonic order
+N = 3;
+
+numChannels = (N + 1) * (N + 1);
+coeffsPerRow = (N + 1) * (N + 1);
 
 coefficients0 = par(j, coeffsPerRow, hslider("dm/0/%j", 0, -10, 10, 1e-8));
 coefficients1 = par(j, coeffsPerRow, hslider("dm/1/%j", 0, -10, 10, 1e-8));
 
-process = par(i, N, _) <:
-    (par(i, N, _),coefficients0 : linalg.dot(N)),
-    (par(i, N, _),coefficients1 : linalg.dot(N));
+process = par(i, numChannels, _) <:
+    (par(i, numChannels, _),coefficients0 : linalg.dot(numChannels)),
+    (par(i, numChannels, _),coefficients1 : linalg.dot(numChannels));
 
 routes = environment {
     // Differentiable analog to ro.interleave

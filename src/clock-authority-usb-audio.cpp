@@ -55,7 +55,7 @@ AudioConnection c2(usbIn, 1, out, 1);
 PTPAuthority ptpAuthority{
     Constants::PTPEventSocketParams,
     Constants::PTPGeneralSocketParams,
-    SystemUtils::LogLevel::Low
+    SystemUtils::LogLevel::None
 };
 Announcer<ananas::AuthorityAnnouncePacket> authorityAnnouncer{
     ananas::Constants::AuthorityAnnounceSocketParams
@@ -70,7 +70,7 @@ std::vector<ProgramComponent *> programComponents{
     &ptpAuthority,
     &authorityAnnouncer
 };
-ComponentManager componentManager{programComponents, SystemUtils::LogLevel::Medium};
+ComponentManager componentManager{programComponents, SystemUtils::LogLevel::None};
 
 void setup()
 {

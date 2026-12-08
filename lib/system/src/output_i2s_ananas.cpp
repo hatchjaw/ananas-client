@@ -323,13 +323,13 @@ void AudioOutputI2SAnanas::checkAudioPtpOffset()
     if (numInterrupts == -1) {
         numInterrupts = 0;
         timespec ts{};
-        qindesign::network::EthernetIEEE1588.readTimer(ts);
+        EthernetIEEE1588.readTimer(ts);
         // Get a reference nanosecond figure to use for comparison.
         if (firstInterruptNS == 0) {
             firstInterruptNS = ts.tv_nsec;
         }
         if (config.logging > SystemUtils::LogLevel::None) {
-            const auto ns{ts.tv_sec * ClockConstants::NanosecondsPerSecond + ts.tv_nsec};
+            const auto ns{Utils::timespecToNanoTime(ts)};
             Serial.print("First interrupt time: ");
             Utils::printTime(ns);
             Serial.println();
@@ -339,7 +339,7 @@ void AudioOutputI2SAnanas::checkAudioPtpOffset()
     if (++numInterrupts >= interruptsPerSecond) {
         numInterrupts = 0;
         timespec ts{};
-        qindesign::network::EthernetIEEE1588.readTimer(ts);
+        EthernetIEEE1588.readTimer(ts);
 
         // Each second, compare the number of nanoseconds with the reference.
         if (ts.tv_nsec < 100'000'000 && firstInterruptNS > 900'000'000) {

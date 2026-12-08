@@ -306,9 +306,7 @@ void AudioSystemManager::handleISR()
     if (numInterrupts == -1) {
         numInterrupts = 0;
         if (config.logging > SystemUtils::LogLevel::None) {
-            timespec ts{};
-            qindesign::network::EthernetIEEE1588.readTimer(ts);
-            const auto ns{ts.tv_sec * ClockConstants::NanosecondsPerSecond + ts.tv_nsec};
+            const auto ns{Utils::ieee1588TimerToNanoTime()};
             Serial.print("First interrupt time: ");
             Utils::printTime(ns);
             Serial.println();
@@ -318,7 +316,7 @@ void AudioSystemManager::handleISR()
     if (++numInterrupts >= interruptsPerSecond) {
         numInterrupts = 0;
         timespec ts{};
-        qindesign::network::EthernetIEEE1588.readTimer(ts);
+        EthernetIEEE1588.readTimer(ts);
 
         // Get a reference nanosecond figure to use for comparison.
         if (firstInterruptNS == 0) {
@@ -341,14 +339,16 @@ void AudioSystemManager::handleISR()
     dma.clearInterrupt();
 
     if (sourceAddress < reinterpret_cast<uint32_t>(sI2sTxBuffer) + sizeof(sI2sTxBuffer) / 2) {
+        playIdx = writeIdx;
+        writeIdx = 1 - playIdx;
         triggerAudioProcessing();
         // DMA is transmitting the first half of the buffer; fill the second half.
         destination = reinterpret_cast<int16_t *>(&sI2sTxBuffer[ananas::Constants::AudioBlockFrames / 2]);
-        source = &audioBuffer[ananas::Constants::AudioBlockFrames];
+        source = audioBuffer[playIdx];
     } else {
         // DMA is transmitting the second half of the buffer; fill the first half.
         destination = reinterpret_cast<int16_t *>(sI2sTxBuffer);
-        source = audioBuffer;
+        source = &audioBuffer[playIdx][ananas::Constants::AudioBlockFrames];
     }
 
     memcpy(destination, source, ananas::Constants::AudioBlockFrames * sizeof(int16_t));
@@ -372,11 +372,14 @@ void AudioSystemManager::handleSoftwareISR()
 {
     if (!audioProcessor) return;
 
+    // Capture the audio output pointer before processing.
+    auto *out{audioBuffer[writeIdx]};
+
     audioProcessor->processAudio(inputBuffer, outputBuffer, ananas::Constants::AudioBlockFrames);
 
     for (size_t frame{0}; frame < ananas::Constants::AudioBlockFrames; ++frame) {
-        for (size_t ch{0}; ch < 2; ++ch) {
-            audioBuffer[frame * 2 + ch] = outputBuffer[ch][frame];
+        for (size_t ch{0}; ch < ananas::Constants::NumOutputChannels; ++ch) {
+            out[frame * ananas::Constants::NumOutputChannels + ch] = outputBuffer[ch][frame];
         }
     }
 }
